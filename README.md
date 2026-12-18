@@ -13,8 +13,10 @@ In French, the app is called **Jukebox JDR**. The interface is available in both
 
 Download the latest version from the [Releases](https://github.com/RAbdGen/JukeBox_DnD/releases/latest) page:
 
-- **Windows**: `Jukebox.JDR-Setup-x.y.z.exe`, an installer that needs no administrator rights. An update installs over the previous version.
-- **Linux**: `Jukebox.JDR-x.y.z.AppImage`, to make executable and run.
+- **Windows**: `Jukebox-JDR-Setup-x.y.z.exe`, an installer that needs no administrator rights. An update installs over the previous version.
+- **Linux**: `Jukebox-JDR-x.y.z.AppImage`, to make executable and run.
+
+From the first release that includes it, the app checks for a newer Release at startup and offers to update (download on click, then "Restart to install"; nothing is ever installed or restarted on its own). Older versions have to be updated by hand once.
 
 Your data (library, playlists, settings and the copied audio files) is kept between versions, in `%APPDATA%\jukebox\` on Windows and `~/.config/jukebox/` on Linux. Uninstalling does not touch it.
 
@@ -154,7 +156,7 @@ git commit -am "chore(release): x.y.z" && git push
 git tag -a vx.y.z -m "Jukebox RPG x.y.z" && git push origin vx.y.z
 ```
 
-The `v*` tag starts the Linux (AppImage) and Windows (NSIS) builds, then creates the Release with both files. Running the workflow by hand (`workflow_dispatch`) tests the build without publishing anything.
+The `v*` tag starts the Linux (AppImage) and Windows (NSIS) builds, then creates the Release with both files and the `latest*.yml` update manifests. Running the workflow by hand (`workflow_dispatch`) tests the build without publishing anything.
 
 ## 📄 License
 

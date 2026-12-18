@@ -1,7 +1,9 @@
 name: Release
 
 # Sur un tag vX.Y.Z : build Linux (AppImage) + Windows (installeur NSIS) et publie
-# une GitHub Release avec les deux artefacts attachés.
+# une GitHub Release avec les deux artefacts attachés, plus latest.yml /
+# latest-linux.yml (et le .blockmap) que lit electron-updater (#63) : sans eux,
+# l'app installée ne voit jamais la mise à jour.
 # Déclenchement manuel (workflow_dispatch) possible pour tester le build sans
 # créer de release (utile pour valider avant de tagger).
 on:
@@ -22,11 +24,16 @@ jobs:
           - os: ubuntu-latest
             build-script: build:linux
             artifact-name: linux-appimage
-            artifact-glob: dist/*.AppImage
+            artifact-glob: |
+              dist/*.AppImage
+              dist/latest-linux.yml
           - os: windows-latest
             build-script: build:win
             artifact-name: windows-installer
-            artifact-glob: dist/*.exe
+            artifact-glob: |
+              dist/*.exe
+              dist/*.exe.blockmap
+              dist/latest.yml
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

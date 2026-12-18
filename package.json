@@ -9,10 +9,10 @@
     "dev": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
     "dev:vite": "vite --port 3000",
     "dev:electron": "wait-on http://localhost:3000 && node scripts/dev-electron.cjs",
-    "build": "vite build && electron-builder",
-    "build:linux": "vite build && electron-builder --linux",
-    "build:win": "vite build && electron-builder --win",
-    "build:app": "electron-builder",
+    "build": "vite build && electron-builder --publish never",
+    "build:linux": "vite build && electron-builder --linux --publish never",
+    "build:win": "vite build && electron-builder --win --publish never",
+    "build:app": "electron-builder --publish never",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run --root .",
@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "concurrently": "^8.2.2",
+    "electron-updater": "^6.8.11",
     "howler": "^2.2.4",
     "lowdb": "^7.0.1",
     "wait-on": "^7.0.1"
@@ -39,7 +40,11 @@
     "appId": "com.jukebox.dnd",
     "productName": "Jukebox JDR",
     "icon": "build/icon.png",
-    "publish": null,
+    "publish": {
+      "provider": "github",
+      "owner": "RAbdGen",
+      "repo": "JukeBox_DnD"
+    },
     "files": [
       "dist/**/*",
       "electron/**/*",
@@ -51,7 +56,8 @@
         "AppImage"
       ],
       "category": "Audio",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "Jukebox-JDR-${version}.${ext}"
     },
     "win": {
       "target": [
@@ -62,7 +68,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "artifactName": "Jukebox-JDR-Setup-${version}.${ext}"
     },
     "mac": {
       "icon": "build/icon.png"

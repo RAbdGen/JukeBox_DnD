@@ -209,6 +209,16 @@ const fr = {
     'toast.trackDeleted': 'Piste "{title}" supprimée.',
     'toast.playlistDeleted': 'Playlist "{name}" supprimée.',
 
+    'update.available': 'Version {version} disponible.',
+    'update.download': 'Mettre à jour',
+    'update.later': 'Plus tard',
+    'update.downloading': 'Téléchargement de la version {version}…',
+    'update.progressLabel': 'Progression du téléchargement',
+    'update.ready': 'Version {version} téléchargée, prête à être installée.',
+    'update.install': 'Redémarrer pour installer',
+    'update.error': 'Le téléchargement de la version {version} a échoué.',
+    'update.retry': 'Réessayer',
+
     'playlist.fallbackName': 'la playlist',
 
     'export.inProgress': 'Export en cours…',
@@ -421,6 +431,16 @@ const en = {
     'toast.undoBtn': 'Undo',
     'toast.trackDeleted': 'Track "{title}" deleted.',
     'toast.playlistDeleted': 'Playlist "{name}" deleted.',
+
+    'update.available': 'Version {version} is available.',
+    'update.download': 'Update',
+    'update.later': 'Later',
+    'update.downloading': 'Downloading version {version}…',
+    'update.progressLabel': 'Download progress',
+    'update.ready': 'Version {version} downloaded, ready to install.',
+    'update.install': 'Restart to install',
+    'update.error': 'Downloading version {version} failed.',
+    'update.retry': 'Retry',
 
     'playlist.fallbackName': 'the playlist',
 

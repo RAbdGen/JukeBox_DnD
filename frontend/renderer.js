@@ -20,6 +20,7 @@ import { createListbox } from './listbox.js';
 import { createRadioGroup } from './roving.js';
 import { closeModal, initModals, openModal } from './modal.js';
 import { getPreviewVolume } from './trackVolume.js';
+import { createUpdateNotice } from './updateNotice.js';
 
 // ========================================
 // Initialisation
@@ -64,6 +65,7 @@ let editingTempo = {};
 let cutterView = null; // onglet Découpage (#24), créé au DOMContentLoaded
 let progressSlider = null; // barre de progression manipulable (#39), créée au DOMContentLoaded
 let playModeGroup = null; // modes de lecture (#46), créé au DOMContentLoaded
+let updateNotice = null; // notification de mise à jour (#63), créée au DOMContentLoaded
 
 // ========================================
 // i18n (#22) — langue courante persistée dans settings.language
@@ -1239,6 +1241,15 @@ document.addEventListener('DOMContentLoaded', () => {
     init();
     loadShortcutSettings();
 
+    // Mise à jour automatique (#63) : l'état vient du main (inerte en dev)
+    updateNotice = createUpdateNotice({
+        container: document.getElementById('toast-container'),
+        api: window.electronAPI,
+        t,
+    });
+    window.electronAPI.onUpdateState(state => updateNotice.render(state));
+    window.electronAPI.getUpdateState().then(state => updateNotice.render(state));
+
     cutterView = createCutterView({
         root: document.getElementById('decoupage-view'),
         electronAPI: window.electronAPI,
@@ -1291,6 +1302,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.addEventListener('click', () => {
             currentLanguage = normalizeLanguage(card.dataset.lang);
             applyTranslations();
+            updateNotice?.refresh();
             window.electronAPI.saveSettings({ language: currentLanguage });
             // Retraduit aussi tout ce qui est construit dynamiquement (compteurs,
             // libellés de version, sélecteur de playlist...), pas seulement le

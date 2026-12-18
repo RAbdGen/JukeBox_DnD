@@ -737,6 +737,55 @@ ipcHandle('shortcuts:update', async (event, changes) => {
 });
 
 // ========================================
+// Mise à jour automatique (#63) — états et textes : backend/updater.js
+// ========================================
+
+let autoUpdater; // electron-updater, seulement dans l'app empaquetée
+let reduceUpdate; // backend/updater.js, lié dans setupUpdater()
+let updateState = { status: 'idle' };
+
+function dispatchUpdate(event) {
+    const next = reduceUpdate ? reduceUpdate(updateState, event) : updateState;
+    if (next === updateState) return false;
+    updateState = next;
+    if (mainWindow) mainWindow.webContents.send('updater:state', updateState);
+    return true;
+}
+
+// Pas de ipcHandle : indépendants des managers, et inertes tant que l'updater n'est pas actif (dev)
+ipcMain.handle('updater:getState', () => updateState);
+ipcMain.handle('updater:download', () => {
+    // Le 'error' d'electron-updater et ce catch aboutissent au même état : erreur visible (téléchargement lancé par l'utilisateur)
+    if (dispatchUpdate({ type: 'download' })) autoUpdater.downloadUpdate().catch(() => dispatchUpdate({ type: 'error' }));
+});
+ipcMain.handle('updater:install', () => {
+    // Jamais automatique : l'app sert en live pendant des sessions de JDR
+    if (updateState.status === 'ready') autoUpdater.quitAndInstall(true, true);
+});
+ipcMain.handle('updater:dismiss', () => { dispatchUpdate({ type: 'dismiss' }); });
+
+async function setupUpdater() {
+    if (!app.isPackaged) return; // jamais en dev
+    ({ reduceUpdate } = await import(pathToFileURL(path.join(__dirname, '..', 'backend', 'updater.js')).href));
+    ({ autoUpdater } = require('electron-updater'));
+    autoUpdater.autoDownload = false; // le téléchargement commence au clic sur « Mettre à jour »
+    autoUpdater.autoInstallOnAppQuit = false; // pas d'installation surprise à la fermeture
+    autoUpdater.on('update-available', (info) => dispatchUpdate({ type: 'available', version: info.version }));
+    autoUpdater.on('download-progress', (progress) => dispatchUpdate({ type: 'progress', percent: progress.percent }));
+    autoUpdater.on('update-downloaded', () => dispatchUpdate({ type: 'downloaded' }));
+    // Hors téléchargement lancé par l'utilisateur, l'erreur (hors ligne, pas de Release…) est ignorée par le reducer
+    autoUpdater.on('error', (error) => {
+        console.warn('Mise à jour :', error?.message);
+        dispatchUpdate({ type: 'error' });
+    });
+
+    // Une fois la page chargée, sans retarder l'affichage de la fenêtre
+    const check = () => setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000);
+    if (mainWindow.webContents.isLoading()) mainWindow.webContents.once('did-finish-load', check);
+    else check();
+}
+
+// ========================================
 // Lifecycle de l'app
 // ========================================
 
@@ -747,6 +796,7 @@ app.whenReady().then(() => {
     createWindow();
     initManagers();
     registerGlobalShortcuts();
+    setupUpdater().catch((error) => console.warn('Updater indisponible :', error?.message));
 });
 
 app.on('will-quit', () => {

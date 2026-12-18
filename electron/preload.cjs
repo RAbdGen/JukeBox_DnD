@@ -104,6 +104,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     suspendShortcuts: () => ipcRenderer.invoke('shortcuts:suspend'),
     resumeShortcuts: () => ipcRenderer.invoke('shortcuts:resume'),
 
+    /**
+     * Mise à jour automatique (#63). L'état (backend/updater.js) vient du main :
+     * getUpdateState() au démarrage, onUpdateState() ensuite.
+     */
+    getUpdateState: () => ipcRenderer.invoke('updater:getState'),
+    onUpdateState: (callback) => ipcRenderer.on('updater:state', (event, state) => callback(state)),
+    downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+    installUpdate: () => ipcRenderer.invoke('updater:install'),
+    dismissUpdate: () => ipcRenderer.invoke('updater:dismiss'),
+
     onShortcut: (callback) => ipcRenderer.on('shortcut:trigger', (event, action) => callback(action)),
 });
 
