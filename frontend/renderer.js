@@ -103,7 +103,7 @@ function applyTranslations() {
     });
 
     const footer = document.getElementById('app-footer');
-    if (footer) footer.textContent = `V 2.3 · ${t('app.name')} · ${t('app.footerTagline')}`;
+    if (footer) footer.textContent = `V 2.4 · ${t('app.name')} · ${t('app.footerTagline')}`;
 
     document.querySelectorAll('#language-grid .theme-card').forEach(card => {
         card.classList.toggle('active', card.dataset.lang === currentLanguage);
