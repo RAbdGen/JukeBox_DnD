@@ -218,6 +218,7 @@ Le [project « JukeBox_DnD Backlog »](https://github.com/users/RAbdGen/projects
 - [#62 — Chiffres illisibles avec IM Fell English (« 10 » se lit « Io »)](https://github.com/RAbdGen/JukeBox_DnD/issues/62) — chiffres en EB Garamond (lnum), prévu pour la 2.3.1
 - [#54 — Windows : barre de titre personnalisée, fondue dans l'application](https://github.com/RAbdGen/JukeBox_DnD/issues/54) — `#titlebar` + `titleBarOverlay` aux couleurs du thème
 - [#53 — Découpage : pouvoir découper une version ajoutée comme fichier entier, dans la même piste](https://github.com/RAbdGen/JukeBox_DnD/issues/53) — bouton « ✂ nom » ; la version entière est conservée
+- [#63 — Mise à jour automatique : proposer la nouvelle version dans l'app](https://github.com/RAbdGen/JukeBox_DnD/issues/63) — `electron-updater`, téléchargement au clic, installation jamais automatique ; première version à l'embarquer : 2.4.0
 
 **À faire (`Todo`) :**
 - (rien pour l'instant)
