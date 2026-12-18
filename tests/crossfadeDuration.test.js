@@ -9,7 +9,7 @@ describe('crossfadeDuration (#28)', () => {
     it('garde une durée valide et ramène les invalides à 5 s', () => {
         expect(normalizeCrossfadeDurationSeconds(2.5)).toBe(2.5);
         expect(normalizeCrossfadeDurationSeconds('3')).toBe(3);
-        for (const invalid of [undefined, null, '', 'abc', -0.5, 11, NaN]) {
+        for (const invalid of [undefined, null, '', 'abc', -0.5, 11, NaN, [], ' ', true]) {
             expect(normalizeCrossfadeDurationSeconds(invalid)).toBe(5);
         }
     });

@@ -10,14 +10,14 @@
  */
 
 export const DEFAULT_CROSSFADE_DURATION_SECONDS = 5;
-export const MIN_CROSSFADE_DURATION_SECONDS = 0; // 0 = aucun fondu (bascule immédiate)
-export const MAX_CROSSFADE_DURATION_SECONDS = 10;
+const MIN_CROSSFADE_DURATION_SECONDS = 0; // 0 = aucun fondu (bascule immédiate)
+const MAX_CROSSFADE_DURATION_SECONDS = 10;
 export const CROSSFADE_DURATION_STEP_SECONDS = 0.5;
 
 // Ancien format (#17) : fraction de la durée de la piste, bornée à 500–5000 ms
-export const DEFAULT_CROSSFADE_DURATION_PERCENT = 0.1;
-export const MIN_CROSSFADE_DURATION_PERCENT = 0.01;
-export const MAX_CROSSFADE_DURATION_PERCENT = 0.3;
+const DEFAULT_CROSSFADE_DURATION_PERCENT = 0.1;
+const MIN_CROSSFADE_DURATION_PERCENT = 0.01;
+const MAX_CROSSFADE_DURATION_PERCENT = 0.3;
 const LEGACY_MIN_SECONDS = 0.5;
 const LEGACY_MAX_SECONDS = 5;
 const LEGACY_FALLBACK_TRACK_SECONDS = 30; // durée supposée si inconnue (comportement historique)
@@ -27,8 +27,9 @@ const LEGACY_FALLBACK_TRACK_SECONDS = 30; // durée supposée si inconnue (compo
  * par l'interface (0–10 s, 0 = aucun fondu). Toute valeur invalide retombe sur la valeur par défaut.
  */
 export function normalizeCrossfadeDurationSeconds(value) {
+    // Seuls un nombre ou une chaîne non vide : Number([]) et Number(' ') valent 0 (= aucun fondu)
     const numericValue = Number(value);
-    if (value === null || value === undefined || value === ''
+    if ((typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === ''
         || !Number.isFinite(numericValue)
         || numericValue < MIN_CROSSFADE_DURATION_SECONDS
         || numericValue > MAX_CROSSFADE_DURATION_SECONDS) {
@@ -38,10 +39,7 @@ export function normalizeCrossfadeDurationSeconds(value) {
     return numericValue;
 }
 
-/**
- * Ancien format : garantit un pourcentage dans la plage de l'ancienne
- * interface (1–30 %). Toute valeur invalide retombe sur 10 %.
- */
+// Ancien format (#17, curseur 1–30 %) : toute valeur hors 1–30 % retombe sur 10 %.
 export function normalizeCrossfadeDurationPercent(value) {
     const numericValue = Number(value);
     if (!Number.isFinite(numericValue)
@@ -68,6 +66,7 @@ export function legacyPercentToSeconds(percent, trackDurationSeconds) {
         normalizeCrossfadeDurationPercent(percent) * duration,
         LEGACY_MIN_SECONDS,
     ), LEGACY_MAX_SECONDS);
-    const rounded = Math.round(seconds / CROSSFADE_DURATION_STEP_SECONDS) * CROSSFADE_DURATION_STEP_SECONDS;
-    return normalizeCrossfadeDurationSeconds(rounded);
+    return normalizeCrossfadeDurationSeconds(
+        Math.round(seconds / CROSSFADE_DURATION_STEP_SECONDS) * CROSSFADE_DURATION_STEP_SECONDS,
+    );
 }
