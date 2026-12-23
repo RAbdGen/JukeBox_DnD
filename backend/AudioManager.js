@@ -22,6 +22,7 @@ export class AudioManager {
             onTimeUpdate: null,
             onCrossfadeDurationMigrated: null, // (trackId, seconds) : ancien réglage en % converti (#28)
             onLaunchVersionChange: null, // (trackId, version) : version de lancement choisie (#25)
+            onLoadFailed: null, // (trackName, version) : version demandée illisible (#64)
         };
 
         // Playlist
@@ -48,6 +49,7 @@ export class AudioManager {
         track.loadVersions();
         // Défilement des versions (#46) : version enchaînée automatiquement
         track.onVersionCycled = () => this._onVersionCycled(track);
+        track.onLoadFailed = version => this.callbacks.onLoadFailed?.(name, version);
 
         this.tracks.set(trackId, track);
 

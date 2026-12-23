@@ -24,6 +24,7 @@ import {
     xToTime,
     zoomView,
 } from './waveform.js';
+import { toFileUrl } from '../backend/fileUrl.js';
 import { sourceGroups } from '../backend/segments.js';
 import { rovingKeyTarget } from './roving.js';
 import { setTooltip } from './tooltip.js';
@@ -49,7 +50,6 @@ export function createLatestOnly() {
     };
 }
 
-const toFileUrl = path => (path.startsWith('http') || path.startsWith('file://') ? path : `file://${path}`);
 const baseName = path => path.split(/[\\/]/).pop();
 
 /** Durée annoncée par le lecteur (estimation, 0 si inconnue) : seulement pour avertir */

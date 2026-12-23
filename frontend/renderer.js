@@ -1,6 +1,7 @@
 import { Howl } from 'howler';
 import { AudioManager } from '../backend/AudioManager.js';
 import { DEFAULT_CROSSFADE_DURATION_SECONDS, legacyPercentToSeconds } from '../backend/crossfadeDuration.js';
+import { toFileUrl } from '../backend/fileUrl.js';
 import { normalizeLanguage, t as translate } from '../backend/i18n.js';
 import { createTapTempo } from '../backend/tempo.js';
 import {
@@ -40,6 +41,12 @@ audioManager.on('versionChange', () => {
 });
 // Version de lancement choisie depuis les boutons du lecteur à l'arrêt (#25)
 audioManager.on('launchVersionChange', (trackId, version) => persistLaunchVersion(trackId, version));
+// Version demandée illisible (#64) : la lecture en cours continue, ou s'arrête si rien d'autre ne jouait
+audioManager.on('loadFailed', (track, version) => {
+    updateUI();
+    if (!audioManager.isPlaying()) stopProgressUpdate();
+    showToast(t('toast.loadFailed', { track, version }));
+});
 // Ancien réglage de fondu en % converti en secondes dès que la durée du fichier
 // est connue (#28) : on persiste pour que la migration n'ait lieu qu'une fois
 audioManager.on('crossfadeDurationMigrated', (trackId, seconds) => {
@@ -120,7 +127,7 @@ function applyTranslations() {
  * Annuler est cliqué avant, onUndo() est appelé à la place et onExpire()
  * n'a jamais lieu.
  */
-function showUndoToast(message, { duration = 7000, onExpire, onUndo } = {}) {
+function showToast(message, { duration = 7000, onExpire, onUndo } = {}) {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
@@ -132,6 +139,10 @@ function showUndoToast(message, { duration = 7000, onExpire, onUndo } = {}) {
         <div class="toast-progress" style="animation-duration: ${duration}ms"></div>
     `;
     toast.querySelector('.toast-message').textContent = message; // évite l'injection HTML via un titre de piste/playlist
+    if (!onUndo) { // simple message
+        toast.setAttribute('role', 'alert');
+        toast.querySelector('.toast-undo-btn').remove();
+    }
 
     let settled = false;
 
@@ -147,7 +158,7 @@ function showUndoToast(message, { duration = 7000, onExpire, onUndo } = {}) {
         if (onExpire) onExpire();
     }, duration);
 
-    toast.querySelector('.toast-undo-btn').addEventListener('click', () => {
+    toast.querySelector('.toast-undo-btn')?.addEventListener('click', () => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -628,16 +639,24 @@ function showAddVersionRow() {
     nameInput.focus();
 }
 
+/** Case d'une playlist, via le DOM : son nom peut venir d'une bibliothèque importée (#68) */
+function playlistCheckbox(playlist, checked) {
+    const label = document.createElement('label');
+    label.className = 'checkbox-label';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = playlist.id;
+    input.checked = checked;
+    const name = document.createElement('span');
+    name.textContent = playlist.name;
+    label.append(input, ' ', name);
+    return label;
+}
+
 function getPreviewSource(track) {
     const versionName = track.defaultVersion || Object.keys(track.localPaths || {})[0];
-    let src = versionName && track.localPaths ? track.localPaths[versionName] : null;
-    if (!src) return null;
-
-    if (!src.startsWith('http') && !src.startsWith('file://')) {
-        src = `file://${src}`;
-    }
-
-    return src;
+    const path = versionName && track.localPaths ? track.localPaths[versionName] : null;
+    return path ? toFileUrl(path) : null;
 }
 
 const previewController = createPreviewController({
@@ -688,13 +707,14 @@ function renderLibraryList(tracks) {
                 <span class="track-details">${t('library.versionsCount', { versions: versionsCount, playlists: playlistsCount })}</span>
             </div>
             <div class="track-actions">
-                <button class="preview-track-btn secondary-btn" data-id="${track.id}" data-tooltip="${t('preview.play')}" aria-label="${t('preview.play')}" ${canPreview ? '' : 'disabled'}>▶</button>
-                <button class="add-to-playlist-btn secondary-btn" data-id="${track.id}" data-tooltip="${t('library.addToPlaylist')}" aria-label="${t('library.addToPlaylist')}" ${currentPlaylistId ? '' : 'disabled'}>➕</button>
-                <button class="split-track-btn secondary-btn" data-id="${track.id}" data-tooltip="${t('library.splitTrack')}" aria-label="${t('library.splitTrack')}">✂</button>
-                <button class="edit-track-btn secondary-btn" data-id="${track.id}" data-tooltip="${t('library.editTrack')}" aria-label="${t('library.editTrack')}">✏️</button>
-                <button class="delete-track-btn danger-btn" data-id="${track.id}">🗑️</button>
+                <button class="preview-track-btn secondary-btn" data-tooltip="${t('preview.play')}" aria-label="${t('preview.play')}" ${canPreview ? '' : 'disabled'}>▶</button>
+                <button class="add-to-playlist-btn secondary-btn" data-tooltip="${t('library.addToPlaylist')}" aria-label="${t('library.addToPlaylist')}" ${currentPlaylistId ? '' : 'disabled'}>➕</button>
+                <button class="split-track-btn secondary-btn" data-tooltip="${t('library.splitTrack')}" aria-label="${t('library.splitTrack')}">✂</button>
+                <button class="edit-track-btn secondary-btn" data-tooltip="${t('library.editTrack')}" aria-label="${t('library.editTrack')}">✏️</button>
+                <button class="delete-track-btn danger-btn">🗑️</button>
             </div>
         `;
+        div.querySelectorAll('button').forEach(button => { button.dataset.id = track.id; }); // un id importé n'est pas sûr non plus (#68)
         div.querySelector('.track-title').textContent = track.title; // texte utilisateur : jamais interpolé brut dans l'innerHTML
 
         // Pastilles de tags construites via le DOM (pas d'innerHTML) : un tag
@@ -754,7 +774,7 @@ function renderLibraryList(tracks) {
             pendingDeletions.markTrack(track.id);
             div.remove();
 
-            showUndoToast(t('toast.trackDeleted', { title: track.title }), {
+            showToast(t('toast.trackDeleted', { title: track.title }), {
                 onExpire: async () => {
                     try {
                         await window.electronAPI.deleteTrack(track.id);
@@ -1472,12 +1492,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Load playlists checkboxes
         const playlists = await window.electronAPI.getAllPlaylists();
         const container = document.getElementById('playlist-checkboxes');
-        container.innerHTML = playlists.map(p => `
-            <label class="checkbox-label">
-                <input type="checkbox" value="${p.id}" ${p.id === currentPlaylistId ? 'checked' : ''} />
-                <span>${p.name}</span>
-            </label>
-        `).join('');
+        container.replaceChildren(...playlists.map(p => playlistCheckbox(p, p.id === currentPlaylistId)));
 
         openModal(addTrackModal);
     });
@@ -1558,7 +1573,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const versions = {};
         let hasVersion = false;
-        document.querySelectorAll('.version-input').forEach(div => {
+        // #version-inputs seulement : la modal d'édition peut garder une ligne .version-input non validée (#65)
+        document.querySelectorAll('#version-inputs .version-input').forEach(div => {
             const name = div.querySelector('.version-name').value.trim().toLowerCase();
             const path = div.querySelector('.file-path-value').value;
             if (name && path) {
@@ -1693,10 +1709,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Refresh checkboxes in the modal
             const container = document.getElementById('playlist-checkboxes');
-            const label = document.createElement('label');
-            label.className = 'checkbox-label';
-            label.innerHTML = `<input type="checkbox" value="${playlist.id}" checked /> <span>${playlist.name}</span>`;
-            container.appendChild(label);
+            container.appendChild(playlistCheckbox(playlist, true));
             document.getElementById('new-playlist-name').value = '';
 
             // Also refresh the main playlist dropdown
@@ -1734,7 +1747,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateUI();
         }
 
-        showUndoToast(t('toast.playlistDeleted', { name: playlistName }), {
+        showToast(t('toast.playlistDeleted', { name: playlistName }), {
             onExpire: async () => {
                 try {
                     await window.electronAPI.deletePlaylist(playlistId);

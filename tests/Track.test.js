@@ -37,6 +37,11 @@ const { FakeHowl, instances } = vi.hoisted(() => {
             this.listeners.load = [];
             listeners.forEach(fn => fn());
         }
+        // Comme Howler : l'état reste « loading » après un échec
+        failLoading() {
+            this.opts.onloaderror(null, 4);
+        }
+        unload() { this._state = 'unloaded'; }
         once(event, fn, id) {
             if (id !== undefined) fn.soundId = id;
             (this.listeners[event] ||= []).push(fn);
@@ -907,5 +912,56 @@ describe('Track — défiler les versions (#46, enchaînement sec #51)', () => {
 
         expect(onEnd).toHaveBeenCalledOnce();
         expect(track.currentVersion).toBe('calm');
+    });
+});
+
+describe('Track — fichier illisible (#64)', () => {
+    const createWithBrokenCombat = () => {
+        const track = createTrack();
+        track.onLoadFailed = vi.fn();
+        track.versions.combat._state = 'unloaded';
+        return track;
+    };
+
+    it('changement de version : le fondu est abandonné, la version de départ continue', () => {
+        const track = createWithBrokenCombat();
+        const onComplete = vi.fn();
+        track.play('calm');
+        track.crossfade('combat', 1, onComplete);
+
+        track.versions.combat.failLoading();
+
+        expect(onComplete).toHaveBeenCalledWith(false);
+        expect(track.isCrossfading).toBe(false);
+        expect(track.currentVersion).toBe('calm');
+        expect(playingVersions(track)).toEqual(['calm']);
+        expect(track.onLoadFailed).toHaveBeenCalledWith('combat');
+    });
+
+    it('lancement : la piste s\'arrête au lieu de rester « en lecture » en silence', () => {
+        const track = createWithBrokenCombat();
+        track.play('combat');
+
+        track.versions.combat.failLoading();
+
+        expect(track.isPlaying).toBe(false);
+        expect(track.onLoadFailed).toHaveBeenCalledWith('combat');
+    });
+
+    it('préchargement : échec silencieux, et un nouvel essai recharge le fichier', () => {
+        const track = createWithBrokenCombat();
+        track.play('calm');
+        const broken = track.versions.combat;
+        broken.failLoading();
+
+        expect(track.onLoadFailed).not.toHaveBeenCalled();
+        expect(track.versions.combat).not.toBe(broken);
+
+        track.versions.combat._state = 'unloaded'; // un Howl neuf n'est pas chargé (preload: false)
+        track.crossfade('combat', 1);
+        expect(track.versions.combat.state()).toBe('loading');
+        track.versions.combat.finishLoading();
+        vi.runAllTimers();
+        expect(track.currentVersion).toBe('combat');
     });
 });

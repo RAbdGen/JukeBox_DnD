@@ -47,9 +47,12 @@ export class FileManager {
             // encore utilisé par une autre version (ex : fichier partagé d'une piste
             // découpée, #24) — comparaison sans casse pour Windows.
             const reserved = new Set(reservedPaths.map(p => p.toLowerCase()));
-            let filename = `${trackId}_${versionName}${ext}`;
+            // Caractères interdits dans un nom de fichier (Windows compris) : remplacés par
+            // leur code, pour que deux noms différents donnent deux fichiers (#66)
+            const safeName = versionName.replace(/[\\/:*?"<>|#%]/g, c => `_x${c.charCodeAt(0).toString(16)}_`);
+            let filename = `${trackId}_${safeName}${ext}`;
             for (let n = 2; reserved.has(path.join(this.musicDir, filename).toLowerCase()); n++) {
-                filename = `${trackId}_${versionName}_${n}${ext}`;
+                filename = `${trackId}_${safeName}_${n}${ext}`;
             }
             const destPath = path.join(this.musicDir, filename);
 

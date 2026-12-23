@@ -4,6 +4,7 @@ import {
     legacyPercentToSeconds,
     normalizeCrossfadeDurationSeconds,
 } from './crossfadeDuration.js';
+import { toFileUrl } from './fileUrl.js';
 import { trackSignature } from './segments.js';
 import { beatSyncedPosition, wrapIntoLoop } from './tempo.js';
 
@@ -68,6 +69,7 @@ export class Track {
         // Défiler les versions (#46) : enchaînement à la fin de chaque version (#51)
         this.versionCycle = false;
         this.onVersionCycled = null; // () => void, une version a été enchaînée automatiquement
+        this.onLoadFailed = null; // (version) => void, version demandée illisible (#64)
     }
 
     get isCrossfading() {
@@ -187,71 +189,91 @@ export class Track {
      */
     loadVersions() {
         Object.keys(this.versionPaths).forEach(versionName => {
-            let path = this.versionPaths[versionName];
-
-            // Convert local path to file:// URL for Electron/Howler.js
-            if (path && !path.startsWith('http') && !path.startsWith('file://')) {
-                path = `file://${path}`;
-            }
-
-            console.log(`📂 Chargement version "${versionName}": ${path}`);
-
-            const segment = this._segmentOf(versionName);
-
-            this.versions[versionName] = new Howl({
-                src: [path],
-                html5: true, // Use HTML5 Audio for file:// URLs
-                loop: this._howlLoop(), // false par défaut pour permettre la progression de playlist
-                volume: 0,
-                preload: false, // Chargement à la première lecture, pas au démarrage
-                // Version découpée (#24) : ne lire que son segment du fichier partagé
-                ...(segment ? { sprite: { [SPRITE_NAME]: [segment.start * 1000, (segment.end - segment.start) * 1000] } } : {}),
-                onload: () => {
-                    console.log(`✅ Version "${versionName}" de "${this.name}" chargée`);
-                    // Pas de bornage du segment sur howl.duration() (#49) : en HTML5 c'est
-                    // une estimation (MP3 VBR sans en-tête : 120 s annoncées 49,7 s) qui
-                    // réduisait un segment à rien ; ses bornes viennent du Découpage,
-                    // qui a décodé le fichier entier
-                    this._migrateLegacyCrossfade(this._versionDuration(versionName));
-                },
-                onloaderror: (id, error) => {
-                    console.error(`❌ Erreur de chargement "${versionName}" (${path}):`, error);
-                },
-                onplay: () => {
-                    console.log(`▶️ Lecture de "${this.name}" - ${versionName}`);
-                },
-                onend: () => {
-                    // Seule la version active compte : la fin de la version sortante
-                    // pendant un fondu ne doit pas faire passer à la piste suivante (#23)
-                    const activeVersion = this._crossfade ? this._crossfade.toVersion : this.currentVersion;
-                    if (versionName !== activeVersion) return;
-                    console.log(`🏁 Fin de "${this.name}" - ${versionName}`);
-                    // Défilement (#46) : enchaînement sec à la fin de la version (#51 : un
-                    // fondu anticipé mangeait le début de la suivante), jamais la piste suivante
-                    if (this._cyclesVersions()) {
-                        // Suivante de celle qui vient de finir : pendant un fondu manuel,
-                        // currentVersion est encore la version de départ
-                        const next = this._nextCycleVersion(versionName);
-                        if (this.isPlaying) {
-                            this.play(next);
-                        } else {
-                            // Finie pendant le fondu de pause : la suivante attend la reprise
-                            this._cancelCrossfade();
-                            this.stopAllVersions();
-                            this.currentVersion = next;
-                            this._resumeSeek = 0;
-                            this._resumeFirstBeat = null;
-                        }
-                        if (this.onVersionCycled) this.onVersionCycled();
-                        return;
-                    }
-                    // Appeler le callback de fin de piste si défini
-                    if (this.onEndCallback) {
-                        this.onEndCallback();
-                    }
-                },
-            });
+            this.versions[versionName] = this._createHowl(versionName);
         });
+    }
+
+    _createHowl(versionName) {
+        const path = toFileUrl(this.versionPaths[versionName]);
+
+        console.log(`📂 Chargement version "${versionName}": ${path}`);
+
+        const segment = this._segmentOf(versionName);
+
+        const howl = new Howl({
+            src: [path],
+            html5: true, // Use HTML5 Audio for file:// URLs
+            loop: this._howlLoop(), // false par défaut pour permettre la progression de playlist
+            volume: 0,
+            preload: false, // Chargement à la première lecture, pas au démarrage
+            // Version découpée (#24) : ne lire que son segment du fichier partagé
+            ...(segment ? { sprite: { [SPRITE_NAME]: [segment.start * 1000, (segment.end - segment.start) * 1000] } } : {}),
+            onload: () => {
+                console.log(`✅ Version "${versionName}" de "${this.name}" chargée`);
+                // Pas de bornage du segment sur howl.duration() (#49) : en HTML5 c'est
+                // une estimation (MP3 VBR sans en-tête : 120 s annoncées 49,7 s) qui
+                // réduisait un segment à rien ; ses bornes viennent du Découpage,
+                // qui a décodé le fichier entier
+                this._migrateLegacyCrossfade(this._versionDuration(versionName));
+            },
+            onloaderror: (id, error) => {
+                console.error(`❌ Erreur de chargement "${versionName}" (${path}):`, error);
+                this._handleLoadError(versionName, howl);
+            },
+            onplay: () => {
+                console.log(`▶️ Lecture de "${this.name}" - ${versionName}`);
+            },
+            onend: () => {
+                // Seule la version active compte : la fin de la version sortante
+                // pendant un fondu ne doit pas faire passer à la piste suivante (#23)
+                const activeVersion = this._crossfade ? this._crossfade.toVersion : this.currentVersion;
+                if (versionName !== activeVersion) return;
+                console.log(`🏁 Fin de "${this.name}" - ${versionName}`);
+                // Défilement (#46) : enchaînement sec à la fin de la version (#51 : un
+                // fondu anticipé mangeait le début de la suivante), jamais la piste suivante
+                if (this._cyclesVersions()) {
+                    // Suivante de celle qui vient de finir : pendant un fondu manuel,
+                    // currentVersion est encore la version de départ
+                    const next = this._nextCycleVersion(versionName);
+                    if (this.isPlaying) {
+                        this.play(next);
+                    } else {
+                        // Finie pendant le fondu de pause : la suivante attend la reprise
+                        this._cancelCrossfade();
+                        this.stopAllVersions();
+                        this.currentVersion = next;
+                        this._resumeSeek = 0;
+                        this._resumeFirstBeat = null;
+                    }
+                    if (this.onVersionCycled) this.onVersionCycled();
+                    return;
+                }
+                // Appeler le callback de fin de piste si défini
+                if (this.onEndCallback) {
+                    this.onEndCallback();
+                }
+            },
+        });
+        return howl;
+    }
+
+    /**
+     * Fichier absent ou illisible (#64). Howler reste alors à l'état « loading » et
+     * n'émettra plus rien : ce qui attendait cette version est abandonné, et un Howl
+     * neuf la remplace pour qu'un prochain essai recharge vraiment le fichier.
+     */
+    _handleLoadError(versionName, howl) {
+        if (this.versions[versionName] !== howl || howl.state() === 'loaded') return;
+
+        const fading = this._crossfade?.toVersion === versionName && !this._crossfade.started;
+        const starting = this._pendingStart?.howl === howl;
+        if (fading) this._cancelCrossfade(); // la version de départ continue
+        else if (starting) this.stop();
+
+        this.versions[versionName] = this._createHowl(versionName);
+        howl.unload();
+        // Échec d'un simple préchargement : rien n'attendait, l'utilisateur n'est pas dérangé
+        if ((fading || starting) && this.onLoadFailed) this.onLoadFailed(versionName);
     }
 
     /**

@@ -208,6 +208,7 @@ const fr = {
     'toast.undoBtn': 'Annuler',
     'toast.trackDeleted': 'Piste "{title}" supprimée.',
     'toast.playlistDeleted': 'Playlist "{name}" supprimée.',
+    'toast.loadFailed': 'Version "{version}" de "{track}" illisible : fichier absent ou abîmé.',
 
     'update.available': 'Version {version} disponible.',
     'update.download': 'Mettre à jour',
@@ -431,6 +432,7 @@ const en = {
     'toast.undoBtn': 'Undo',
     'toast.trackDeleted': 'Track "{title}" deleted.',
     'toast.playlistDeleted': 'Playlist "{name}" deleted.',
+    'toast.loadFailed': 'Cannot play version "{version}" of "{track}": file missing or damaged.',
 
     'update.available': 'Version {version} is available.',
     'update.download': 'Update',

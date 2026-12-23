@@ -60,3 +60,26 @@ describe('FileManager.importTrackFiles (#34)', () => {
         await fsp.rm(dst, { recursive: true, force: true });
     });
 });
+
+describe('FileManager.copyAudioFile — noms de version spéciaux (#66)', () => {
+    it('copie sous un nom de fichier valide, distinct pour chaque nom de version', async () => {
+        const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+        const { tmpdir } = await import('node:os');
+        const { basename, dirname, join } = await import('node:path');
+        const dir = await mkdtemp(join(tmpdir(), 'jukebox-fm-'));
+        const manager = new FileManager(dir);
+        await manager.init();
+        const source = join(dir, 'a.mp3');
+        await writeFile(source, 'AAA');
+
+        const copies = [];
+        for (const name of ['boss #2', 'jour/nuit', 'jour?nuit']) copies.push(await manager.copyAudioFile(source, 't1', name));
+
+        expect(new Set(copies).size).toBe(3);
+        for (const copy of copies) {
+            expect(dirname(copy)).toBe(manager.musicDir);
+            expect(basename(copy)).not.toMatch(/[\\/:*?"<>|#%]/);
+        }
+        await rm(dir, { recursive: true, force: true });
+    });
+});

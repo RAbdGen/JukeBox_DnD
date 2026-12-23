@@ -7,7 +7,7 @@ In French, the app is called **Jukebox JDR**. The interface is available in both
 ![Electron](https://img.shields.io/badge/Electron-44-47848F?style=flat&logo=electron)
 ![Node.js](https://img.shields.io/badge/Node.js-24_LTS-339933?style=flat&logo=node.js)
 ![Howler.js](https://img.shields.io/badge/Howler.js-2.2.4-E85D75?style=flat)
-![Vitest](https://img.shields.io/badge/Vitest-363_tests-6E9F18?style=flat)
+![Vitest](https://img.shields.io/badge/Vitest-371_tests-6E9F18?style=flat)
 
 ## 📥 Install
 
@@ -113,7 +113,7 @@ JukeBox_DnD/
 │   ├── tooltip.js, listbox.js, modal.js, roving.js, progressSlider.js, rangeFill.js
 │   ├── styles.css          # Entry point: @import only (order = cascade)
 │   └── styles/             # base, themes, player, library, modals, sliders, responsive…
-├── tests/                  # 32 Vitest files
+├── tests/                  # 33 Vitest files
 ├── docs/superpowers/       # Specs and plans for the larger features
 ├── .github/workflows/release.yml
 ├── eslint.config.js        # Rules per environment (browser, Node, CommonJS)
@@ -140,7 +140,7 @@ Project conventions (themes, i18n, Howler pitfalls, interface rules) are detaile
 make test
 ```
 
-363 tests, including:
+371 tests, including:
 - **Playback**: fades and actions during a fade, fading pause and resume, positions on a version switch, using a fake Howler that reproduces HTML5 behaviour;
 - **Data**: library, playlists, split versions, import and export, migrations;
 - **Pure logic**: tempo and tap tempo, shortcuts, splitting, waveform, tooltip placement, keyboard navigation;
