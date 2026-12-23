@@ -342,6 +342,47 @@ export class DatabaseManager {
     }
 
     /**
+     * Renommer des versions (#69) : tout ce qui est indexé par leur nom suit.
+     * Les fichiers audio gardent le leur. Appliqué d'un coup (un échange
+     * calm ↔ combat est permis), rien n'est modifié en cas d'erreur.
+     * @param {string} trackId
+     * @param {Object<string, string>} renames - { ancien nom: nouveau nom }
+     * @returns {Promise<Object>} la piste
+     */
+    async renameVersions(trackId, renames) {
+        const track = this.db.data.library.find(t => t.id === trackId);
+        if (!track) throw new Error(`Track ${trackId} introuvable`);
+
+        const names = versionNames(track);
+        const targets = new Map(Object.entries(renames || {}).map(([from, to]) => [from, String(to ?? '').trim()]));
+        for (const [from, to] of targets) {
+            if (!names.includes(from)) throw new Error(`Version "${from}" introuvable`);
+            if (!to) throw new Error('Nom de version vide');
+        }
+        const rename = name => targets.get(name) ?? name;
+        const order = names.map(rename);
+        if (new Set(order.map(name => name.toLowerCase())).size !== order.length) {
+            throw new Error('Nom de version déjà utilisé');
+        }
+
+        for (const field of ['originalPaths', 'localPaths', 'segments', 'tempo']) {
+            if (!track[field]) continue;
+            track[field] = Object.fromEntries(Object.entries(track[field]).map(([name, value]) => [rename(name), value]));
+        }
+        for (const field of ['launchVersion', 'defaultVersion']) {
+            if (track[field]) track[field] = rename(track[field]);
+        }
+        track.versionOrder = order;
+
+        if (track.metadata) track.metadata.modifiedAt = new Date().toISOString();
+        this.updateMetadata();
+        await this.db.write();
+
+        console.log(`✏️ Versions de "${track.title}" renommées`);
+        return track;
+    }
+
+    /**
      * Réordonner les versions d'une piste.
      * @param {string} trackId
      * @param {string[]} orderedVersionNames - Doit contenir exactement les

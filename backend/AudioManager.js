@@ -479,6 +479,7 @@ export class AudioManager {
             if (!this.tracks.has(id)) {
                 this.loadTrack(id, title, versions, segments);
             }
+            this.tracks.get(id).name = title; // piste renommée (#69), sans la recharger
             this.tracks.get(id).reorderVersions(versionOrder || Object.keys(versions || {}));
 
             // Ajouter à la playlist

@@ -497,6 +497,15 @@ ipcHandle('library:removeVersion', async (event, trackId, versionName) => {
     }
 });
 
+ipcHandle('library:renameVersions', async (event, trackId, renames) => {
+    try {
+        return await dbManager.renameVersions(trackId, renames);
+    } catch (error) {
+        console.error('❌ Erreur renameVersions:', error);
+        throw error;
+    }
+});
+
 ipcHandle('library:reorderVersions', async (event, trackId, orderedVersionNames) => {
     try {
         return await dbManager.reorderTrackVersions(trackId, orderedVersionNames);

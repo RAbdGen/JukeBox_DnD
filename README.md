@@ -7,7 +7,7 @@ In French, the app is called **Jukebox JDR**. The interface is available in both
 ![Electron](https://img.shields.io/badge/Electron-44-47848F?style=flat&logo=electron)
 ![Node.js](https://img.shields.io/badge/Node.js-24_LTS-339933?style=flat&logo=node.js)
 ![Howler.js](https://img.shields.io/badge/Howler.js-2.2.4-E85D75?style=flat)
-![Vitest](https://img.shields.io/badge/Vitest-376_tests-6E9F18?style=flat)
+![Vitest](https://img.shields.io/badge/Vitest-386_tests-6E9F18?style=flat)
 
 ## 📥 Install
 
@@ -24,6 +24,7 @@ Your data (library, playlists, settings and the copied audio files) is kept betw
 
 ### Music and versions
 - 🎵 **Several versions per track**, with a crossfade you can set per track (0 to 10 s, 0 for no fade)
+- ✏️ **Rename** tracks and versions at any time; split points, tempo and launch version follow
 - ✂️ **Split tab**: cut one or more files into versions by hand on a zoomable waveform, one tab per file (e.g. `exploration.mp3` → calm + tension, `boss.mp3` → combat). The ✂ button also adds a split file to an existing track, and a version that was added as a whole file can be split too without leaving the track. Original files are never modified. A one-hour file is analysed in a few seconds without exhausting memory
 - 🥁 **Tempo sync** (advanced mode): with a BPM and a first beat per version, a switch resumes on the same beat of the bar, even before the first beat. A **Tap** button measures the BPM for you (average over your last 20 taps)
 - 🎯 **Launch version**: chosen per track by clicking its version name
@@ -140,7 +141,7 @@ Project conventions (themes, i18n, Howler pitfalls, interface rules) are detaile
 make test
 ```
 
-376 tests, including:
+386 tests, including:
 - **Playback**: fades and actions during a fade, fading pause and resume, positions on a version switch, using a fake Howler that reproduces HTML5 behaviour;
 - **Data**: library, playlists, split versions, import and export, migrations;
 - **Pure logic**: tempo and tap tempo, shortcuts, splitting, waveform, tooltip placement, keyboard navigation;

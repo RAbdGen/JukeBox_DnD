@@ -4,7 +4,7 @@ import { DEFAULT_CROSSFADE_DURATION_SECONDS, legacyPercentToSeconds } from '../b
 import { toFileUrl } from '../backend/fileUrl.js';
 import { normalizeLanguage, t as translate } from '../backend/i18n.js';
 import { createTapTempo } from '../backend/tempo.js';
-import { versionNames as orderedVersionNames } from '../backend/versionOrder.js';
+import { planVersionEdits, versionNames as orderedVersionNames } from '../backend/versionOrder.js';
 import {
     SHORTCUT_ACTIONS,
     acceleratorFromKeyEvent,
@@ -65,11 +65,12 @@ let updateInterval = null;
 let volumeBeforeMute = null; // volume mémorisé pour le mute rapide (raccourci clavier) ; null = pas muté
 let libraryCache = []; // dernière bibliothèque chargée, pour filtrer la recherche sans re-fetch IPC
 const pendingDeletions = createPendingDeletionStore();
-// État de travail des versions dans la modal d'édition (#15) : { name, isNew, filePath? }[].
+// État de travail des versions dans la modal d'édition (#15) : { name, originalName?, filePath?, tempo }[]
+// (originalName absent = version ajoutée ; tempo en cours d'édition, #18 : { bpm: string, offsetMs: string }).
 // Rien n'est persisté tant que "Sauvegarder" n'est pas cliqué (même logique que volume/tags).
 let editingVersions = [];
-// Tempo en cours d'édition (#18) : { versionName: { bpm: string, offsetMs: string } }
-let editingTempo = {};
+// Tempo des versions retirées de la modal : rendu à une version rajoutée sous le même nom (fichier remplacé)
+const removedTempo = new Map();
 let cutterView = null; // onglet Découpage (#24), créé au DOMContentLoaded
 let progressSlider = null; // barre de progression manipulable (#39), créée au DOMContentLoaded
 let playModeGroup = null; // modes de lecture (#46), créé au DOMContentLoaded
@@ -396,18 +397,18 @@ function openEditTrackModal(track) {
 
     document.getElementById('edit-track-id').value = track.id;
     document.getElementById('edit-track-title').value = track.title;
-    document.getElementById('edit-track-title').readOnly = true;
     document.getElementById('edit-track-volume').value = volumePercent;
     document.getElementById('edit-track-volume-value').textContent = `${volumePercent}%`;
     initCrossfadeDurationField(track);
     document.getElementById('edit-track-tags').value = (track.tags || []).join(', ');
 
     const versionNames = orderedVersionNames(track);
-    editingVersions = versionNames.map(name => ({ name, isNew: false }));
-    editingTempo = Object.fromEntries(Object.entries(track.tempo || {}).map(([name, { bpm, offsetMs }]) => (
-        [name, { bpm: String(bpm), offsetMs: String(offsetMs) }]
-    )));
-    document.getElementById('edit-tempo-group').open = Object.keys(editingTempo).length > 0;
+    removedTempo.clear();
+    editingVersions = versionNames.map(name => {
+        const { bpm = '', offsetMs = '' } = track.tempo?.[name] || {};
+        return { name, originalName: name, tempo: { bpm: String(bpm), offsetMs: String(offsetMs) } };
+    });
+    document.getElementById('edit-tempo-group').open = Object.keys(track.tempo || {}).length > 0;
     renderEditVersionList();
 
     document.getElementById('delete-track-btn').classList.add('hidden');
@@ -425,7 +426,8 @@ function swapEditingVersions(indexA, indexB) {
 }
 
 function removeEditingVersion(index) {
-    editingVersions.splice(index, 1);
+    const [removed] = editingVersions.splice(index, 1);
+    removedTempo.set(removed.name, removed.tempo);
     renderEditVersionList();
 }
 
@@ -451,10 +453,7 @@ function renderTempoList() {
     header.append(blank, bpmHeader, offsetHeader, tapHeader);
     container.append(header);
 
-    editingVersions.forEach(({ name }) => {
-        const values = editingTempo[name] || { bpm: '', offsetMs: '' };
-        editingTempo[name] = values;
-
+    editingVersions.forEach(({ name, tempo: values }) => {
         const row = document.createElement('div');
         row.className = 'tempo-row';
 
@@ -507,10 +506,9 @@ function renderTempoList() {
  * Tempo à enregistrer (#18), ou { error } pour la première version invalide.
  * Une ligne entièrement vide = pas de synchronisation pour cette version.
  */
-function collectEditingTempo(versionNames) {
+function collectEditingTempo() {
     const tempo = {};
-    for (const name of versionNames) {
-        const { bpm = '', offsetMs = '' } = editingTempo[name] || {};
+    for (const { name, tempo: { bpm, offsetMs } } of editingVersions) {
         if (bpm.trim() === '' && offsetMs.trim() === '') continue;
         const bpmValue = Number(bpm);
         const offsetValue = offsetMs.trim() === '' ? 0 : Number(offsetMs);
@@ -531,9 +529,20 @@ function renderEditVersionList() {
         const row = document.createElement('div');
         row.className = 'edit-version-row';
 
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'edit-version-row-name';
-        nameSpan.textContent = version.name + (version.isNew ? t('modal.editTrack.newVersionSuffix') : '');
+        const isNew = version.originalName === undefined;
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'edit-version-row-name';
+        nameInput.value = version.name;
+        nameInput.setAttribute('aria-label', t('modal.editTrack.versionNameLabel') + (isNew ? t('modal.editTrack.newVersionSuffix') : ''));
+        nameInput.addEventListener('input', () => {
+            version.name = nameInput.value.trim();
+            renderTempoList(); // les lignes de tempo portent le nom de la version
+        });
+
+        const newTag = document.createElement('span');
+        newTag.className = 'edit-version-row-new';
+        newTag.textContent = isNew ? t('modal.editTrack.newVersionSuffix') : '';
 
         const actions = document.createElement('div');
         actions.className = 'edit-version-row-actions';
@@ -563,7 +572,7 @@ function renderEditVersionList() {
         removeBtn.addEventListener('click', () => removeEditingVersion(index));
 
         actions.append(upBtn, downBtn, removeBtn);
-        row.append(nameSpan, actions);
+        row.append(nameInput, newTag, actions);
         container.appendChild(row);
     });
 }
@@ -625,7 +634,7 @@ function showAddVersionRow() {
             alert(t('modal.editTrack.selectAudioFile'));
             return;
         }
-        editingVersions.push({ name, isNew: true, filePath: pickedFilePath });
+        editingVersions.push({ name, filePath: pickedFilePath, tempo: removedTempo.get(name) || { bpm: '', offsetMs: '' } });
         renderEditVersionList();
     });
 
@@ -1651,37 +1660,52 @@ document.addEventListener('DOMContentLoaded', () => {
         const originalTrack = libraryCache.find(t => t.id === trackId);
         const originalNames = Object.keys(originalTrack?.localPaths || originalTrack?.originalPaths || {});
 
-        const tempoResult = collectEditingTempo(editingVersions.map(v => v.name));
+        const finalNames = editingVersions.map(v => v.name);
+        const title = document.getElementById('edit-track-title').value.trim();
+        const invalid = (!title && 'modal.addTrack.titleRequired')
+            || (finalNames.includes('') && 'modal.editTrack.versionNameRequired')
+            || (new Set(finalNames.map(name => name.toLowerCase())).size !== finalNames.length && 'modal.editTrack.duplicateVersionName');
+        if (invalid) {
+            alert(t(invalid));
+            return;
+        }
+        const tempoResult = collectEditingTempo();
         if (tempoResult.error) {
             alert(t('modal.editTrack.tempoInvalid', { name: tempoResult.error }));
             return;
         }
-        const finalNames = editingVersions.map(v => v.name);
-        const removedNames = originalNames.filter(name => !finalNames.includes(name));
-        const newVersions = editingVersions.filter(v => v.isNew);
+        const { removeFirst, renames, removeLast } = planVersionEdits(originalNames, editingVersions);
 
         try {
+            for (const name of removeFirst) {
+                await window.electronAPI.removeVersion(trackId, name);
+            }
+            if (Object.keys(renames).length > 0) {
+                await window.electronAPI.renameVersions(trackId, renames);
+                // Si la suite échoue, un nouvel essai ne doit pas renommer deux fois
+                for (const v of editingVersions) if (v.originalName !== undefined) v.originalName = v.name;
+            }
             // Ajouter avant de retirer : si l'utilisateur remplace la seule
             // version existante par une nouvelle, retirer en premier
             // déclencherait le garde-fou "dernière version" côté backend.
-            for (const v of newVersions) {
+            for (const v of editingVersions.filter(v => v.originalName === undefined)) {
                 await window.electronAPI.addVersion(trackId, v.name, v.filePath);
             }
-            for (const name of removedNames) {
+            for (const name of removeLast) {
                 await window.electronAPI.removeVersion(trackId, name);
             }
             if (finalNames.length > 0) {
                 await window.electronAPI.reorderVersions(trackId, finalNames);
             }
 
-            const updates = { defaultVolume: volume, crossfadeDurationSeconds, tags, tempo: tempoResult.tempo };
-            if (originalTrack?.defaultVersion && removedNames.includes(originalTrack.defaultVersion)) {
-                updates.defaultVersion = finalNames[0];
-            }
-            await window.electronAPI.updateTrack(trackId, updates);
+            // defaultVersion : tenu à jour par removeVersion et renameVersions
+            await window.electronAPI.updateTrack(trackId, {
+                title, defaultVolume: volume, crossfadeDurationSeconds, tags, tempo: tempoResult.tempo,
+            });
         } catch (err) {
             console.error(err);
             alert(t('modal.editTrack.saveVersionsError'));
+            await loadLibrary(); // une partie a pu être enregistrée : le prochain essai part de l'état réel
             return;
         }
 

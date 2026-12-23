@@ -149,6 +149,20 @@ describe('AudioManager.loadPlaylist', () => {
         expect(manager.getTrack('t2')).toBe(playingTrack); // même instance, pas rechargée
     });
 
+    it('renomme la piste jouée sans couper la lecture (#69)', () => {
+        const manager = new AudioManager();
+        manager.loadPlaylist([{ id: 't1', title: 'Avant', versions: { calm: 'a.mp3' } }]);
+        const track = manager.getTrack('t1');
+        manager.currentTrack = track;
+        const stopSpy = vi.spyOn(track, 'stop');
+
+        manager.loadPlaylist([{ id: 't1', title: 'Après', versions: { calm: 'a.mp3' } }]);
+
+        expect(stopSpy).not.toHaveBeenCalled();
+        expect(manager.currentTrack).toBe(track);
+        expect(manager.getState().currentTrack.name).toBe('Après');
+    });
+
     it('stoppe et réinitialise en changeant réellement de playlist', () => {
         const manager = new AudioManager();
         manager.loadPlaylist([{ id: 't1', title: 'Track 1', versions: { calm: 'a.mp3' } }]);

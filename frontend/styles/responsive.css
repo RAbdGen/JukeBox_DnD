@@ -53,6 +53,12 @@
 }
 
 @media (max-width: 480px) {
+    /* Section BPM de la modal d'édition : tient à 360 px */
+    .tempo-row { grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem auto; }
+    .tempo-row-name { overflow-wrap: anywhere; }
+    .tempo-row input[type="number"] { padding-inline: 8px; }
+    .tempo-tap-btn { padding-inline: 8px; }
+
     main {
         padding: 0.5rem;
     }

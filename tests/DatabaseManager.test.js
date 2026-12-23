@@ -472,3 +472,56 @@ describe('DatabaseManager.updateSources (#45)', () => {
         }
     });
 });
+
+describe('DatabaseManager.renameVersions (#69)', () => {
+    const create = () => createDatabaseManager({
+        library: [{
+            id: 't1',
+            title: 'Piste',
+            originalPaths: { calm: '/o1.mp3', combat: '/o2.mp3' },
+            localPaths: { calm: '/m1.mp3', combat: '/m2.mp3' },
+            segments: { combat: { start: 1, end: 9 } },
+            tempo: { calm: { bpm: 90, offsetMs: 0 }, combat: { bpm: 120, offsetMs: 50 } },
+            versionOrder: ['combat', 'calm'],
+            launchVersion: 'combat',
+            defaultVersion: 'calm',
+        }],
+        playlists: [],
+        metadata: {},
+    });
+
+    it('fait suivre fichier, segment, tempo, ordre et version de lancement', async () => {
+        const track = await create().renameVersions('t1', { combat: ' 2 ' });
+
+        expect(track).toMatchObject({
+            originalPaths: { calm: '/o1.mp3', 2: '/o2.mp3' },
+            localPaths: { calm: '/m1.mp3', 2: '/m2.mp3' },
+            segments: { 2: { start: 1, end: 9 } },
+            tempo: { calm: { bpm: 90 }, 2: { bpm: 120 } },
+            versionOrder: ['2', 'calm'],
+            launchVersion: '2',
+            defaultVersion: 'calm',
+        });
+        expect(track.localPaths).not.toHaveProperty('combat');
+    });
+
+    it('échange deux noms', async () => {
+        const track = await create().renameVersions('t1', { calm: 'combat', combat: 'calm' });
+
+        expect(track.localPaths).toEqual({ combat: '/m1.mp3', calm: '/m2.mp3' });
+        expect(track.versionOrder).toEqual(['calm', 'combat']);
+    });
+
+    it.each([
+        ['déjà pris (sans la casse)', { calm: 'COMBAT' }],
+        ['vide', { calm: '  ' }],
+        ['version inconnue', { absente: 'x' }],
+    ])('refuse sans rien modifier : %s', async (_, renames) => {
+        const manager = create();
+        const before = structuredClone(manager.db.data);
+
+        await expect(manager.renameVersions('t1', renames)).rejects.toThrow();
+        expect(manager.db.data).toEqual(before);
+        expect(manager.db.write).not.toHaveBeenCalled();
+    });
+});

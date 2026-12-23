@@ -208,18 +208,29 @@ body.modal-open {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 10px;
+    padding: 4px 10px 4px 4px;
     margin-bottom: 6px;
     background: var(--ink-0);
     border: 1px solid var(--ink-3);
     border-radius: 4px;
 }
 
-.edit-version-row-name {
+.edit-version-row input.edit-version-row-name {
     flex: 1;
-    font-family: 'EB Garamond', 'IM Fell English', serif;
+    min-width: 0;
+    padding: 6px 8px;
     font-size: 0.95rem;
-    color: var(--bone);
+}
+
+/* Au repos, le nom se lit comme du texte ; le cadre du champ vient au survol et au focus */
+.edit-version-row input.edit-version-row-name:not(:hover, :focus) {
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.edit-version-row-new {
+    color: var(--bone-dim);
+    font-size: 0.85rem;
 }
 
 .edit-version-row-actions {

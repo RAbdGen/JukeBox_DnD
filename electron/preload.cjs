@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.invoke('library:addVersion', trackId, versionName, filePath),
     removeVersion: (trackId, versionName) =>
         ipcRenderer.invoke('library:removeVersion', trackId, versionName),
+    renameVersions: (trackId, renames) =>
+        ipcRenderer.invoke('library:renameVersions', trackId, renames),
     reorderVersions: (trackId, orderedVersionNames) =>
         ipcRenderer.invoke('library:reorderVersions', trackId, orderedVersionNames),
 

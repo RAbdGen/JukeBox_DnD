@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseManager } from '../backend/DatabaseManager.js';
 import { applySourcesUpdate, buildSegmentedTrack } from '../backend/segments.js';
-import { versionNames } from '../backend/versionOrder.js';
+import { planVersionEdits, versionNames } from '../backend/versionOrder.js';
 
 const { FakeHowl } = vi.hoisted(() => ({
     FakeHowl: class {
@@ -62,5 +62,26 @@ describe('ordre des versions nommées par un nombre (#67)', () => {
 
         applySourcesUpdate(track, [{ localPath: '/s', segments: { ...segments, 0: { start: 9, end: 12 } } }]);
         expect(versionNames(track)).toEqual(['2', '1', '0']);
+    });
+});
+
+describe('planVersionEdits (#69)', () => {
+    it('ne fait rien sans changement', () => {
+        expect(planVersionEdits(['calm'], [{ name: 'calm', originalName: 'calm' }]))
+            .toEqual({ removeFirst: [], renames: {}, removeLast: [] });
+    });
+
+    it('retire en premier une version dont un renommage reprend le nom, les autres en dernier', () => {
+        expect(planVersionEdits(['calm', 'combat', 'boss'], [{ name: 'Calm', originalName: 'combat' }]))
+            .toEqual({ removeFirst: ['calm'], renames: { combat: 'Calm' }, removeLast: ['boss'] });
+    });
+
+    it('un nom libéré puis repris par un ajout ne supprime rien', () => {
+        expect(planVersionEdits(['calm'], [{ name: 'doux', originalName: 'calm' }, { name: 'calm' }]))
+            .toEqual({ removeFirst: [], renames: { calm: 'doux' }, removeLast: [] });
+    });
+
+    it('même nom rajouté : fichier remplacé, pas retiré', () => {
+        expect(planVersionEdits(['calm'], [{ name: 'calm' }]).removeLast).toEqual([]);
     });
 });
