@@ -150,8 +150,12 @@ export function applySourcesUpdate(track, sources) {
     const original = { ...Object.fromEntries(entries.map(({ name, source }) => [name, source.originalPath ?? source.localPath])),
         ...Object.fromEntries(fullFileNames.map(name => [name, oldOriginal[name] ?? oldLocal[name]])) };
     // L'ordre des versions de la piste est celui que l'utilisateur a choisi (#55) :
-    // les versions restantes gardent leur place, les nouvelles viennent à la suite
-    const order = [...versionNames(track).filter(name => name in local), ...entries.map(entry => entry.name).filter(name => !(name in oldLocal))];
+    // les versions restantes, même renommées (#70), gardent leur place, les nouvelles viennent à la suite
+    const next = { localPaths: local, segments: Object.fromEntries(entries.map(({ name, segment }) => [name, segment])) };
+    const order = [...new Set([
+        ...versionNames(track).map(name => renamedSegment(track, next, name)).filter(name => Object.hasOwn(local, name)),
+        ...entries.map(entry => entry.name),
+    ])];
     track.versionOrder = order;
     track.localPaths = Object.fromEntries(order.map(name => [name, local[name]]));
     track.originalPaths = Object.fromEntries(order.map(name => [name, original[name]]));
@@ -161,6 +165,31 @@ export function applySourcesUpdate(track, sources) {
         delete track.segments;
     }
     return track;
+}
+
+/**
+ * Nom que porte, après une retouche, la plage qui s'appelait `name` (#70) : le même
+ * si elle est encore là, sinon celui de la plage du même fichier qui contient son
+ * milieu (renommée, ou noms échangés).
+ */
+function renamedSegment(before, after, name) {
+    const old = before.segments?.[name];
+    if (!old) return name; // version entière : jamais renommée par le Découpage
+    const sameFile = Object.entries(after.segments || {})
+        .filter(([other]) => after.localPaths[other] === before.localPaths[name]);
+    if (sameFile.some(([other, s]) => other === name && s.start < old.end && s.end > old.start)) return name;
+    const middle = (old.start + old.end) / 2;
+    return sameFile.find(([, s]) => s.start <= middle && middle < s.end)?.[0] ?? name;
+}
+
+/** Tempo par version après une retouche : il suit la plage, pas son nom (#70) */
+export function carryTempo(before, after) {
+    const carried = {};
+    for (const [name, tempo] of Object.entries(before.tempo || {})) {
+        const target = renamedSegment(before, after, name);
+        if (target === name || !carried[target]) carried[target] = tempo;
+    }
+    return carried;
 }
 
 /** Fichiers qui ne servent plus à aucune version après une retouche */

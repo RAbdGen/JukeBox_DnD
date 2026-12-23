@@ -6,7 +6,7 @@ import {
     normalizeCrossfadeDurationPercent,
     normalizeCrossfadeDurationSeconds,
 } from './crossfadeDuration.js';
-import { applySourcesUpdate, sanitizeSegments, sourceGroups, unusedPaths, wholeVersionGroups } from './segments.js';
+import { applySourcesUpdate, carryTempo, sanitizeSegments, sourceGroups, unusedPaths, wholeVersionGroups } from './segments.js';
 import { sanitizeTempo } from './tempo.js';
 import { versionNames } from './versionOrder.js';
 
@@ -460,7 +460,7 @@ export class DatabaseManager {
         } else if (next.launchVersion && !Object.hasOwn(next.localPaths, next.launchVersion)) {
             delete next.launchVersion; // version de lancement retirée (#25)
         }
-        if (next.tempo) setTempo(next, next.tempo); // tempo des versions renommées/retirées (#18)
+        if (next.tempo) setTempo(next, carryTempo(track, next)); // versions renommées (#70) ou retirées (#18)
         if (next.metadata) next.metadata.modifiedAt = new Date().toISOString();
 
         this.db.data.library[index] = next;

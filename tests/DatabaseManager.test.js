@@ -525,3 +525,39 @@ describe('DatabaseManager.renameVersions (#69)', () => {
         expect(manager.db.write).not.toHaveBeenCalled();
     });
 });
+
+describe('DatabaseManager.updateSources — le tempo suit la plage (#70)', () => {
+    const calm = { bpm: 90, offsetMs: 10 };
+    const combat = { bpm: 120, offsetMs: 50 };
+    const boss = { bpm: 150, offsetMs: 0 };
+    const update = async (segments) => {
+        const manager = createDatabaseManager({
+            library: [{
+                id: 't1',
+                title: 'Forêt',
+                originalPaths: { calm: '/o.mp3', combat: '/o.mp3', boss: '/ob.mp3' },
+                localPaths: { calm: '/s.mp3', combat: '/s.mp3', boss: '/b.mp3' },
+                segments: { calm: { start: 0, end: 90 }, combat: { start: 90, end: 180 } },
+                tempo: { calm, combat, boss },
+            }],
+            playlists: [],
+            metadata: {},
+        });
+        return (await manager.updateSources('t1', [{ localPath: '/s.mp3', segments }])).result;
+    };
+
+    it.each([
+        ['renommée', { doux: { start: 0, end: 90 }, combat: { start: 90, end: 180 } }, { doux: calm, combat, boss }],
+        ['renommée et borne déplacée', { doux: { start: 0, end: 80 }, combat: { start: 80, end: 180 } }, { doux: calm, combat, boss }],
+        ['noms échangés', { combat: { start: 0, end: 90 }, calm: { start: 90, end: 180 } }, { combat: calm, calm: combat, boss }],
+        ['coupée en deux, nom gardé', { calm: { start: 0, end: 40 }, b: { start: 40, end: 90 }, combat: { start: 90, end: 180 } }, { calm, combat, boss }],
+        ['retirée', { combat: { start: 90, end: 180 } }, { combat, boss }],
+    ])('plage %s', async (_, segments, expected) => {
+        expect((await update(segments)).tempo).toEqual(expected);
+    });
+
+    it('une plage renommée garde sa place dans l\'ordre des versions', async () => {
+        const track = await update({ doux: { start: 0, end: 90 }, combat: { start: 90, end: 180 } });
+        expect(track.versionOrder).toEqual(['doux', 'combat', 'boss']);
+    });
+});
