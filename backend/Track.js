@@ -6,6 +6,7 @@ import {
 } from './crossfadeDuration.js';
 import { toFileUrl } from './fileUrl.js';
 import { trackSignature } from './segments.js';
+import { orderedNames } from './versionOrder.js';
 import { beatSyncedPosition, wrapIntoLoop } from './tempo.js';
 
 // Nom du sprite Howler d'une version découpée (#24)
@@ -34,6 +35,7 @@ export class Track {
         // Permet à AudioManager de savoir si la piste doit être reconstruite (#32)
         this.signature = trackSignature(versionPaths, this.segments);
         this.versions = {}; // Contiendra les instances Howl
+        this.versionOrder = null; // Ordre choisi des versions (#67), appliqué par AudioManager
         this.currentVersion = null;
         this.isPlaying = false;
         this.loop = false; // Appliqué à *toutes* les versions (#23)
@@ -179,9 +181,11 @@ export class Track {
      * dans la modal d'édition : ne doit pas couper la lecture).
      */
     reorderVersions(names) {
-        const known = names.filter(name => Object.hasOwn(this.versions, name));
-        this.versionPaths = Object.fromEntries(known.map(name => [name, this.versionPaths[name]]));
-        this.versions = Object.fromEntries(known.map(name => [name, this.versions[name]]));
+        this.versionOrder = names;
+    }
+
+    get versionNames() {
+        return orderedNames(this.versionPaths, this.versionOrder);
     }
 
     /**
@@ -819,7 +823,7 @@ export class Track {
     }
 
     _nextCycleVersion(from = this.currentVersion) {
-        const names = Object.keys(this.versions);
+        const names = this.versionNames;
         return names[(names.indexOf(from) + 1) % names.length];
     }
 
@@ -860,7 +864,7 @@ export class Track {
             isCrossfading: this.isCrossfading,
             currentTime: this.getCurrentTime(),
             duration: this.getDuration(),
-            availableVersions: Object.keys(this.versions),
+            availableVersions: this.versionNames,
         };
     }
 }

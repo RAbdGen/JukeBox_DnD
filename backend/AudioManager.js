@@ -192,7 +192,7 @@ export class AudioManager {
         const track = this.tracks.get(trackId);
         const entry = this.playlist.find(t => t.id === trackId);
         if (!track) return null;
-        return resolveLaunchVersion(Object.keys(track.versionPaths), entry?.launchVersion);
+        return resolveLaunchVersion(track.versionNames, entry?.launchVersion);
     }
 
     /**
@@ -378,7 +378,7 @@ export class AudioManager {
             availableTracks: Array.from(this.tracks.values()).map(t => ({
                 id: t.id,
                 name: t.name,
-                versions: Object.keys(t.versions),
+                versions: t.versionNames,
             })),
         };
     }
@@ -403,7 +403,7 @@ export class AudioManager {
         return Array.from(this.tracks.values()).map(track => ({
             id: track.id,
             name: track.name,
-            versions: Object.keys(track.versions),
+            versions: track.versionNames,
             defaultVersion: track.defaultVersion || 'calm',
         }));
     }
@@ -473,14 +473,13 @@ export class AudioManager {
         this.playlist = [];
 
         playlistConfig.forEach((trackConfig) => {
-            const { id, title, versions, segments, launchVersion, tempo, defaultVolume, crossfadeDurationSeconds, crossfadeDurationPercent } = trackConfig;
+            const { id, title, versions, versionOrder, segments, launchVersion, tempo, defaultVolume, crossfadeDurationSeconds, crossfadeDurationPercent } = trackConfig;
 
             // Ne recharger (recréer les Howl) que si la piste n'est pas déjà chargée
             if (!this.tracks.has(id)) {
                 this.loadTrack(id, title, versions, segments);
-            } else {
-                this.tracks.get(id).reorderVersions(Object.keys(versions || {}));
             }
+            this.tracks.get(id).reorderVersions(versionOrder || Object.keys(versions || {}));
 
             // Ajouter à la playlist
             this.playlist.push({ id, title, launchVersion });
@@ -532,7 +531,7 @@ export class AudioManager {
         }
 
         // Version de lancement choisie (#25), sinon la première version disponible
-        const launchVersion = resolveLaunchVersion(Object.keys(track.versionPaths), trackConfig.launchVersion);
+        const launchVersion = resolveLaunchVersion(track.versionNames, trackConfig.launchVersion);
         if (launchVersion) {
             this.currentVersion = launchVersion;
         }

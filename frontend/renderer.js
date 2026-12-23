@@ -4,6 +4,7 @@ import { DEFAULT_CROSSFADE_DURATION_SECONDS, legacyPercentToSeconds } from '../b
 import { toFileUrl } from '../backend/fileUrl.js';
 import { normalizeLanguage, t as translate } from '../backend/i18n.js';
 import { createTapTempo } from '../backend/tempo.js';
+import { versionNames as orderedVersionNames } from '../backend/versionOrder.js';
 import {
     SHORTCUT_ACTIONS,
     acceleratorFromKeyEvent,
@@ -304,6 +305,7 @@ async function loadPlaylist(id) {
             id: t.id,
             title: t.title,
             versions: t.localPaths || t.originalPaths, // Utiliser local si dispo
+            versionOrder: orderedVersionNames(t), // ordre choisi (#67)
             segments: t.segments, // versions découpées (#24)
             tempo: t.tempo, // synchronisation BPM (#18)
             launchVersion: t.launchVersion, // version de lancement choisie (#25)
@@ -400,7 +402,7 @@ function openEditTrackModal(track) {
     initCrossfadeDurationField(track);
     document.getElementById('edit-track-tags').value = (track.tags || []).join(', ');
 
-    const versionNames = Object.keys(track.localPaths || track.originalPaths || {});
+    const versionNames = orderedVersionNames(track);
     editingVersions = versionNames.map(name => ({ name, isNew: false }));
     editingTempo = Object.fromEntries(Object.entries(track.tempo || {}).map(([name, { bpm, offsetMs }]) => (
         [name, { bpm: String(bpm), offsetMs: String(offsetMs) }]
@@ -654,7 +656,7 @@ function playlistCheckbox(playlist, checked) {
 }
 
 function getPreviewSource(track) {
-    const versionName = track.defaultVersion || Object.keys(track.localPaths || {})[0];
+    const versionName = track.defaultVersion || orderedVersionNames(track)[0];
     const path = versionName && track.localPaths ? track.localPaths[versionName] : null;
     return path ? toFileUrl(path) : null;
 }
@@ -1572,12 +1574,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const versions = {};
+        const versionOrder = []; // les clés de `versions` ne gardent pas l'ordre de saisie de « 2 », « 1 » (#67)
         let hasVersion = false;
         // #version-inputs seulement : la modal d'édition peut garder une ligne .version-input non validée (#65)
         document.querySelectorAll('#version-inputs .version-input').forEach(div => {
             const name = div.querySelector('.version-name').value.trim().toLowerCase();
             const path = div.querySelector('.file-path-value').value;
             if (name && path) {
+                if (!Object.hasOwn(versions, name)) versionOrder.push(name);
                 versions[name] = path;
                 hasVersion = true;
             }
@@ -1594,7 +1598,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const trackData = {
             title,
             versions,
-            defaultVersion: Object.keys(versions)[0],
+            versionOrder,
+            defaultVersion: versionOrder[0],
             defaultVolume: volume
         };
 

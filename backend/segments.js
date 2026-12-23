@@ -7,6 +7,8 @@
  * partagé par DatabaseManager et electron/main.cjs (import dynamique).
  */
 
+import { versionNames } from './versionOrder.js';
+
 export const SOURCE_VERSION_KEY = 'source';
 
 /**
@@ -119,6 +121,7 @@ export function buildSegmentedTrack({ trackId, title, sources, selectedPlaylists
         originalPaths: Object.fromEntries(entries.map(({ name, source }) => [name, source.sourcePath])),
         localPaths: Object.fromEntries(entries.map(({ name, source }) => [name, source.localPath])),
         segments: Object.fromEntries(entries.map(({ name, segment }) => [name, copySegment(segment)])),
+        versionOrder: entries.map(entry => entry.name), // #67
         defaultVersion: entries[0].name,
         defaultVolume: 0.5,
         metadata: { addedAt: timestamp, modifiedAt: timestamp },
@@ -148,7 +151,8 @@ export function applySourcesUpdate(track, sources) {
         ...Object.fromEntries(fullFileNames.map(name => [name, oldOriginal[name] ?? oldLocal[name]])) };
     // L'ordre des versions de la piste est celui que l'utilisateur a choisi (#55) :
     // les versions restantes gardent leur place, les nouvelles viennent à la suite
-    const order = [...Object.keys(oldLocal).filter(name => name in local), ...Object.keys(local).filter(name => !(name in oldLocal))];
+    const order = [...versionNames(track).filter(name => name in local), ...entries.map(entry => entry.name).filter(name => !(name in oldLocal))];
+    track.versionOrder = order;
     track.localPaths = Object.fromEntries(order.map(name => [name, local[name]]));
     track.originalPaths = Object.fromEntries(order.map(name => [name, original[name]]));
     if (entries.length > 0) {

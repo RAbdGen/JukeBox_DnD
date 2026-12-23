@@ -8,6 +8,7 @@ import {
 } from './crossfadeDuration.js';
 import { applySourcesUpdate, sanitizeSegments, sourceGroups, unusedPaths, wholeVersionGroups } from './segments.js';
 import { sanitizeTempo } from './tempo.js';
+import { versionNames } from './versionOrder.js';
 
 /**
  * Durée de fondu d'une piste entrante (ajout / import) : secondes (#28) si
@@ -326,7 +327,7 @@ export class DatabaseManager {
         if (track.tempo) setTempo(track, track.tempo); // #18 : tempo de la version retirée
 
         if (track.defaultVersion === versionName) {
-            track.defaultVersion = Object.keys(track.localPaths || track.originalPaths || {})[0];
+            track.defaultVersion = versionNames(track)[0];
         }
 
         if (track.metadata) {
@@ -373,6 +374,7 @@ export class DatabaseManager {
 
         track.originalPaths = reorder(track.originalPaths);
         track.localPaths = reorder(track.localPaths);
+        track.versionOrder = [...orderedVersionNames]; // seul ordre fiable pour des noms comme « 1 » (#67)
 
         this.updateMetadata();
         await this.db.write();

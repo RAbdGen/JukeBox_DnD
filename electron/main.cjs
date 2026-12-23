@@ -353,6 +353,7 @@ ipcHandle('library:addTrack', async (event, trackData, selectedPlaylists) => {
             title: trackData.title,
             originalPaths: trackData.versions,
             localPaths,
+            versionOrder: trackData.versionOrder, // ordre de saisie (#67)
             defaultVersion: trackData.defaultVersion || 'calm',
             defaultVolume: trackData.defaultVolume ?? 0.5,
             crossfadeDurationSeconds: trackData.crossfadeDurationSeconds, // normalisée par DatabaseManager (#28)

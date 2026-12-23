@@ -610,7 +610,7 @@ describe('Track — versions découpées (#24)', () => {
 
         track.reorderVersions(['combat', 'calm']);
 
-        expect(Object.keys(track.versions)).toEqual(['combat', 'calm']);
+        expect(track.getState().availableVersions).toEqual(['combat', 'calm']);
         expect(track.versions.combat).toBe(combat);
     });
 });
